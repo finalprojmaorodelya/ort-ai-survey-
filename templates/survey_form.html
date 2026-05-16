@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}מילוי סקר{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+
+    <h2 class="mb-4">מילוי סקר מוסמך AI</h2>
+
+    <form method="POST" action="{{ url_for('submit_survey') }}" id="surveyForm">
+
+      <!-- School + Quarter selection -->
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white fw-semibold">פרטי הסקר</div>
+        <div class="card-body">
+
+          <div class="mb-3">
+            <label for="school_id" class="form-label fw-semibold">בחר בית ספר <span class="text-danger">*</span></label>
+            <select class="form-select" id="school_id" name="school_id" required>
+              <option value="" disabled selected>-- בחר בית ספר --</option>
+              {% for school in schools %}
+              <option value="{{ school.school_id }}">{{ school.school_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label for="quarter_num" class="form-label fw-semibold">רבעון <span class="text-danger">*</span></label>
+              <select class="form-select" id="quarter_num" name="quarter_num" required>
+                <option value="" disabled selected>-- בחר רבעון --</option>
+                <option value="1">רבעון 1 (Q1)</option>
+                <option value="2">רבעון 2 (Q2)</option>
+                <option value="3">רבעון 3 (Q3)</option>
+                <option value="4">רבעון 4 (Q4)</option>
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label for="year" class="form-label fw-semibold">שנה <span class="text-danger">*</span></label>
+              <select class="form-select" id="year" name="year" required>
+                <option value="" disabled selected>-- בחר שנה --</option>
+                {% for y in years %}
+                <option value="{{ y }}" {% if y == 2025 %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="mt-3">
+            <small class="text-muted">
+              קוד הרבעון שייווצר: <strong id="quarterPreview">---</strong>
+              (לדוגמה: Q325 = רבעון 3 שנת 2025)
+            </small>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Questions -->
+      {% set ns = namespace(num=0) %}
+      {% set categories = [] %}
+      {% for q in questions %}
+        {% if q.category not in categories %}{% set _ = categories.append(q.category) %}{% endif %}
+      {% endfor %}
+
+      {% for category in categories %}
+      <div class="card shadow-sm mb-3">
+        <div class="card-header bg-light fw-semibold text-primary">{{ category }}</div>
+        <div class="card-body">
+          {% for q in questions %}
+          {% if q.category == category %}
+          {% set ns.num = ns.num + 1 %}
+          <div class="mb-4">
+            <p class="fw-semibold mb-2">{{ ns.num }}. {{ q.question_text }}</p>
+
+            {% if q.question_type == 'numeric' %}
+            <div class="d-flex gap-3 flex-wrap">
+              {% for val in [1, 2, 3, 4, 5] %}
+              <div class="form-check">
+                <input class="form-check-input" type="radio"
+                  name="q_{{ q.question_id }}"
+                  id="q{{ q.question_id }}_{{ val }}"
+                  value="{{ val }}" required>
+                <label class="form-check-label" for="q{{ q.question_id }}_{{ val }}">
+                  {{ val }}
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="d-flex justify-content-between mt-1">
+              <small class="text-muted">1 = כלל לא</small>
+              <small class="text-muted">5 = במידה רבה מאוד</small>
+            </div>
+
+            {% else %}
+            <textarea class="form-control" name="q_{{ q.question_id }}"
+              id="q{{ q.question_id }}"
+              rows="3" placeholder="כתוב תשובתך כאן..."></textarea>
+            {% endif %}
+          </div>
+          {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+
+      <div class="d-flex justify-content-between mt-4 mb-5">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">ביטול</a>
+        <button type="submit" class="btn btn-primary btn-lg px-5">שלח סקר</button>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+<script>
+  function updateQuarterPreview() {
+    const q = document.getElementById('quarter_num').value;
+    const y = document.getElementById('year').value;
+    const preview = document.getElementById('quarterPreview');
+    if (q && y) {
+      preview.textContent = 'Q' + q + String(y).slice(-2);
+    } else {
+      preview.textContent = '---';
+    }
+  }
+  document.getElementById('quarter_num').addEventListener('change', updateQuarterPreview);
+  document.getElementById('year').addEventListener('change', updateQuarterPreview);
+</script>
+{% endblock %}

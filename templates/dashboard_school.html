@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}מבט מנהל ביס{% endblock %}
+
+{% block content %}
+<div class="row mb-4 align-items-end">
+  <div class="col-md-6">
+    <h2 class="mb-3">מבט מנהל ביס</h2>
+    <form method="GET" action="{{ url_for('dashboard_school') }}">
+      <div class="input-group">
+        <select class="form-select" name="school_id" required>
+          <option value="" disabled {% if not selected_id %}selected{% endif %}>-- בחר בית ספר --</option>
+          {% for school in schools %}
+          <option value="{{ school.school_id }}" {% if school.school_id == selected_id %}selected{% endif %}>
+            {{ school.school_name }}
+          </option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-primary" type="submit">הצג</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if not selected_school %}
+<div class="text-center py-5 text-muted">
+  <h5>בחר בית ספר כדי לראות את הדשבורד</h5>
+</div>
+
+{% elif not surveys_timeline %}
+<div class="alert alert-warning">לבית הספר הזה אין סקרים עדיין.</div>
+
+{% else %}
+<div class="row g-4">
+
+  <!-- Radar Chart -->
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-light fw-semibold">
+        גרף עכביש — {{ selected_school.school_name }}
+        <small class="text-muted">(סקר אחרון מול ממוצע רשתי)</small>
+      </div>
+      <div class="card-body d-flex align-items-center justify-content-center">
+        <canvas id="radarChart" style="max-height:320px;"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Analysis -->
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-light fw-semibold">ניתוח בעזרת AI</div>
+      <div class="card-body d-flex flex-column">
+        <p class="text-muted small mb-3">
+          שולח את כל הסקרים של בית הספר ל-Claude ומפיק תובנות לאורך הזמן.
+        </p>
+        <button id="analyzeBtn" class="btn btn-primary mb-3" onclick="runAnalysis({{ selected_school.school_id }})">
+          הפעל ניתוח AI
+        </button>
+
+        <div id="loadingSpinner" class="text-center d-none py-3">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="mt-2 text-muted small">מנתח נתונים...</p>
+        </div>
+
+        <div id="insightsBox" class="d-none flex-grow-1">
+          <div id="insightsContent" class="p-3 bg-light rounded" style="white-space: pre-wrap; font-size: 0.9rem; max-height: 280px; overflow-y: auto;"></div>
+        </div>
+
+        <div id="errorBox" class="alert alert-danger d-none mt-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Survey History Table -->
+  <div class="col-12">
+    <div class="card shadow-sm">
+      <div class="card-header bg-light fw-semibold">היסטוריית סקרים</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>רבעון</th>
+              <th>תאריך</th>
+              {% for cat in categories %}
+              <th>{{ cat }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for sv in surveys_timeline %}
+            <tr>
+              <td><span class="badge bg-secondary">{{ sv.quarter }}</span></td>
+              <td>{{ sv.date }}</td>
+              {% for cat in categories %}
+              <td>
+                {% set score = sv.scores[cat] %}
+                <span class="badge {% if score >= 4 %}bg-success{% elif score >= 3 %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                  {{ score }}
+                </span>
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if radar_data %}
+<script>
+const labels = {{ categories | tojson }};
+const schoolData = {{ radar_data }};
+const networkData = {{ network_avg }};
+
+new Chart(document.getElementById('radarChart'), {
+  type: 'radar',
+  data: {
+    labels: labels,
+    datasets: [
+      {
+        label: '{{ selected_school.school_name }}',
+        data: schoolData,
+        backgroundColor: 'rgba(13, 110, 253, 0.15)',
+        borderColor: 'rgba(13, 110, 253, 0.9)',
+        pointBackgroundColor: 'rgba(13, 110, 253, 1)',
+        borderWidth: 2,
+      },
+      {
+        label: 'ממוצע רשתי',
+        data: networkData,
+        backgroundColor: 'rgba(220, 53, 69, 0.1)',
+        borderColor: 'rgba(220, 53, 69, 0.7)',
+        pointBackgroundColor: 'rgba(220, 53, 69, 1)',
+        borderWidth: 2,
+        borderDash: [5, 5],
+      }
+    ]
+  },
+  options: {
+    scales: {
+      r: {
+        min: 0, max: 5,
+        ticks: { stepSize: 1 },
+        pointLabels: { font: { size: 11 } }
+      }
+    },
+    plugins: { legend: { position: 'bottom' } }
+  }
+});
+</script>
+{% endif %}
+
+<script>
+function runAnalysis(schoolId) {
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('loadingSpinner').classList.remove('d-none');
+  document.getElementById('insightsBox').classList.add('d-none');
+  document.getElementById('errorBox').classList.add('d-none');
+
+  fetch('/dashboard/school/analyze', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ school_id: schoolId })
+  })
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('loadingSpinner').classList.add('d-none');
+    document.getElementById('analyzeBtn').disabled = false;
+    if (data.insights) {
+      document.getElementById('insightsContent').textContent = data.insights;
+      document.getElementById('insightsBox').classList.remove('d-none');
+    } else {
+      document.getElementById('errorBox').textContent = data.error || 'שגיאה לא ידועה';
+      document.getElementById('errorBox').classList.remove('d-none');
+    }
+  })
+  .catch(() => {
+    document.getElementById('loadingSpinner').classList.add('d-none');
+    document.getElementById('analyzeBtn').disabled = false;
+    document.getElementById('errorBox').textContent = 'שגיאת תקשורת עם השרת';
+    document.getElementById('errorBox').classList.remove('d-none');
+  });
+}
+</script>
+{% endblock %}

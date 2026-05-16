@@ -1,0 +1,21 @@
+body {
+  background-color: #f8f9fa;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+.navbar-brand {
+  font-size: 1.1rem;
+}
+
+.card {
+  border-radius: 10px;
+}
+
+.table th {
+  font-weight: 600;
+}
+
+.form-check-input:checked {
+  background-color: #0d6efd;
+  border-color: #0d6efd;
+}
