@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120" width="400" height="120">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a3a6b;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2563eb;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="iconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#60a5fa;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#ffffff;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background rounded rectangle -->
+  <rect width="400" height="120" rx="16" fill="url(#bgGrad)" />
+
+  <!-- Icon: Hexagon -->
+  <polygon points="55,18 80,10 105,18 105,50 80,58 55,50" fill="none" stroke="url(#iconGrad)" stroke-width="2.5" />
+
+  <!-- Icon: Radar/network lines inside hexagon -->
+  <line x1="80" y1="10" x2="80" y2="58" stroke="#60a5fa" stroke-width="1.2" opacity="0.6"/>
+  <line x1="55" y1="18" x2="105" y2="50" stroke="#60a5fa" stroke-width="1.2" opacity="0.6"/>
+  <line x1="105" y1="18" x2="55" y2="50" stroke="#60a5fa" stroke-width="1.2" opacity="0.6"/>
+
+  <!-- Icon: Center dot -->
+  <circle cx="80" cy="34" r="3.5" fill="#60a5fa" />
+
+  <!-- Icon: Nodes at hexagon corners -->
+  <circle cx="80" cy="10" r="3" fill="#ffffff" />
+  <circle cx="105" cy="18" r="3" fill="#ffffff" />
+  <circle cx="105" cy="50" r="3" fill="#ffffff" />
+  <circle cx="80" cy="58" r="3" fill="#ffffff" />
+  <circle cx="55" cy="50" r="3" fill="#ffffff" />
+  <circle cx="55" cy="18" r="3" fill="#ffffff" />
+
+  <!-- Icon: AI spark -->
+  <text x="74" y="39" font-family="Arial" font-size="13" font-weight="bold" fill="#ffffff" opacity="0.95">AI</text>
+
+  <!-- Main title -->
+  <text x="125" y="42" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#ffffff" letter-spacing="0.5">AI Integration</text>
+  <text x="125" y="66" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#60a5fa" letter-spacing="0.5">Monitoring System</text>
+
+  <!-- Divider line -->
+  <line x1="125" y1="78" x2="375" y2="78" stroke="#2563eb" stroke-width="1" opacity="0.7"/>
+
+  <!-- Subtitle -->
+  <text x="125" y="96" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#93c5fd" letter-spacing="1.5">ORT ISRAEL NETWORK</text>
+
+  <!-- Decorative dots bottom right -->
+  <circle cx="350" cy="105" r="2" fill="#60a5fa" opacity="0.4"/>
+  <circle cx="360" cy="105" r="2" fill="#60a5fa" opacity="0.6"/>
+  <circle cx="370" cy="105" r="2" fill="#60a5fa" opacity="0.9"/>
+</svg>

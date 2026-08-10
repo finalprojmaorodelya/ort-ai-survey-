@@ -12,22 +12,48 @@
 <nav class="navbar navbar-dark bg-primary">
   <div class="container">
     <span class="navbar-brand fw-bold">רשת אורט &mdash; דשבורד מוסמך AI</span>
+    <div class="d-flex align-items-center gap-2">
+      {% if session.username %}
+      <span class="text-white-50 small">
+        {{ session.username }}
+        <span class="badge bg-light text-dark ms-1">
+          {% if session.user_type == 'מנהל' %}מנהל ביס{% else %}עובד מטה{% endif %}
+        </span>
+      </span>
+      <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">התנתק</a>
+      {% else %}
+      <a href="{{ url_for('login') }}" class="btn btn-outline-light btn-sm">כניסה</a>
+      {% endif %}
+    </div>
   </div>
 </nav>
 
 <div class="container mt-3">
   <ul class="nav nav-tabs mb-4">
+    {% if session.user_type == 'מנהל' %}
     <li class="nav-item">
       <a class="nav-link {% if request.endpoint in ['index', 'new_survey', 'submit_survey', 'view_survey'] %}active{% endif %}"
          href="{{ url_for('index') }}">ניהול סקרים</a>
     </li>
+    {% endif %}
+
+    {% if session.user_type == 'מנהל' %}
     <li class="nav-item">
       <a class="nav-link {% if request.endpoint == 'dashboard_school' %}active{% endif %}"
          href="{{ url_for('dashboard_school') }}">מבט מנהל ביס</a>
     </li>
+    {% endif %}
+
+    {% if session.user_type == 'עובד מטה' %}
     <li class="nav-item">
       <a class="nav-link {% if request.endpoint == 'dashboard_network' %}active{% endif %}"
          href="{{ url_for('dashboard_network') }}">מבט הנהלת רשת</a>
+    </li>
+    {% endif %}
+
+    <li class="nav-item">
+      <a class="nav-link {% if request.endpoint == 'admin_users' %}active{% endif %}"
+         href="{{ url_for('admin_users') }}">ניהול משתמשים</a>
     </li>
   </ul>
 

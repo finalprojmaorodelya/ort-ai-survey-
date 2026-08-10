@@ -1,15 +1,23 @@
 import json
 import os
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
-from models import db, School, Survey, Question, SurveyAnswer
+from functools import wraps
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session
+from models import db, School, Survey, Question, SurveyAnswer, User
 from datetime import datetime
 
 app = Flask(__name__)
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///surveys.db'
+
+_db_url = os.environ.get('DATABASE_URL', 'sqlite:///surveys.db')
+if _db_url.startswith('postgres://'):
+    _db_url = _db_url.replace('postgres://', 'postgresql://', 1)
+app.config['SQLALCHEMY_DATABASE_URI'] = _db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.secret_key = 'ort-survey-secret-key-2025'
+app.secret_key = os.environ.get('SECRET_KEY', 'ort-survey-secret-key-2025')
 
 db.init_app(app)
+
+with app.app_context():
+    db.create_all()
 
 CATEGORIES = [
     'מדיניות ומינהל',
@@ -20,12 +28,29 @@ CATEGORIES = [
 ]
 
 
+def require_type(*allowed_types):
+    def decorator(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+            if 'user_id' not in session:
+                flash('נא להתחבר למערכת תחילה.', 'warning')
+                return redirect(url_for('login'))
+            if session.get('user_type') not in allowed_types:
+                flash('אין לך הרשאות לגשת לדף זה.', 'danger')
+                if session.get('user_type') == 'עובד מטה':
+                    return redirect(url_for('dashboard_network'))
+                return redirect(url_for('index'))
+            return f(*args, **kwargs)
+        return decorated
+    return decorator
+
+
 def calc_category_scores(survey_id):
     answers = (
         db.session.query(SurveyAnswer, Question)
         .join(Question)
         .filter(SurveyAnswer.survey_id == survey_id)
-        .filter(Question.question_type == 'numeric')
+        .filter(Question.question_type.in_(['numeric', 'percentage']))
         .all()
     )
     cat_buckets = {cat: [] for cat in CATEGORIES}
@@ -61,9 +86,93 @@ def calc_network_avg():
     return {cat: round(sum(v) / len(v), 2) if v else 0 for cat, v in cat_buckets.items()}
 
 
+# ── התחברות ─────────────────────────────────────────────────────────
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if 'user_id' in session:
+        if session.get('user_type') == 'מנהל':
+            return redirect(url_for('index'))
+        return redirect(url_for('dashboard_school'))
+
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        user = User.query.filter_by(username=username).first()
+        if user:
+            session['user_id'] = user.user_id
+            session['username'] = user.username
+            session['user_type'] = user.user_type
+            flash(f'ברוך הבא, {user.username}!', 'success')
+            if user.user_type == 'מנהל':
+                return redirect(url_for('index'))
+            return redirect(url_for('dashboard_school'))
+        flash('שם המשתמש לא נמצא במערכת.', 'danger')
+
+    users = User.query.order_by(User.username).all()
+    return render_template('login.html', users=users)
+
+
+@app.route('/logout')
+def logout():
+    session.clear()
+    flash('התנתקת בהצלחה.', 'info')
+    return redirect(url_for('login'))
+
+
+# ── ניהול משתמשים ────────────────────────────────────────────────────
+
+@app.route('/admin/users')
+def admin_users():
+    if not session.get('is_admin'):
+        return render_template('admin_unlock.html')
+    users = User.query.order_by(User.created_at.desc()).all()
+    return render_template('admin_users.html', users=users)
+
+
+@app.route('/admin/users/unlock', methods=['POST'])
+def admin_unlock():
+    from config import ADMIN_PASSWORD
+    if request.form.get('password', '') == ADMIN_PASSWORD:
+        session['is_admin'] = True
+        return redirect(url_for('admin_users'))
+    flash('סיסמה שגויה.', 'danger')
+    return render_template('admin_unlock.html')
+
+
+@app.route('/admin/users/add', methods=['POST'])
+def admin_add_user():
+    if not session.get('is_admin'):
+        return redirect(url_for('admin_users'))
+    username = request.form.get('username', '').strip()
+    user_type = request.form.get('user_type', '')
+    if not username or user_type not in ['מנהל', 'עובד מטה']:
+        flash('נא למלא את כל השדות כראוי.', 'danger')
+        return redirect(url_for('admin_users'))
+    if User.query.filter_by(username=username).first():
+        flash(f'המשתמש "{username}" כבר קיים במערכת.', 'warning')
+        return redirect(url_for('admin_users'))
+    db.session.add(User(username=username, user_type=user_type))
+    db.session.commit()
+    flash(f'המשתמש "{username}" נוסף בהצלחה.', 'success')
+    return redirect(url_for('admin_users'))
+
+
+@app.route('/admin/users/delete/<int:user_id>', methods=['POST'])
+def admin_delete_user(user_id):
+    if not session.get('is_admin'):
+        return redirect(url_for('admin_users'))
+    user = User.query.get_or_404(user_id)
+    name = user.username
+    db.session.delete(user)
+    db.session.commit()
+    flash(f'המשתמש "{name}" נמחק.', 'success')
+    return redirect(url_for('admin_users'))
+
+
 # ── ניהול סקרים ────────────────────────────────────────────────────
 
 @app.route('/')
+@require_type('מנהל')
 def index():
     surveys = (
         db.session.query(Survey)
@@ -75,6 +184,7 @@ def index():
 
 
 @app.route('/survey/new')
+@require_type('מנהל')
 def new_survey():
     schools = School.query.order_by(School.school_name).all()
     questions = Question.query.order_by(Question.question_id).all()
@@ -84,6 +194,7 @@ def new_survey():
 
 
 @app.route('/survey/submit', methods=['POST'])
+@require_type('מנהל')
 def submit_survey():
     school_id = request.form.get('school_id')
     quarter_num = request.form.get('quarter_num')
@@ -98,7 +209,7 @@ def submit_survey():
 
     for q in questions:
         val = request.form.get(f'q_{q.question_id}', '').strip()
-        if q.question_type == 'numeric' and not val:
+        if q.question_type in ['numeric', 'percentage', 'binary'] and not val:
             flash('נא לענות על כל השאלות המספריות.', 'danger')
             return redirect(url_for('new_survey'))
 
@@ -120,6 +231,7 @@ def submit_survey():
 
 
 @app.route('/survey/<int:survey_id>')
+@require_type('מנהל')
 def view_survey(survey_id):
     survey = Survey.query.get_or_404(survey_id)
     answers = (
@@ -135,6 +247,7 @@ def view_survey(survey_id):
 # ── מבט מנהל ביס ───────────────────────────────────────────────────
 
 @app.route('/dashboard/school')
+@require_type('מנהל')
 def dashboard_school():
     schools_with_surveys = (
         db.session.query(School)
@@ -187,6 +300,7 @@ def dashboard_school():
 
 
 @app.route('/dashboard/school/analyze', methods=['POST'])
+@require_type('מנהל')
 def analyze_school():
     school_id = request.json.get('school_id')
     school = School.query.get_or_404(school_id)
@@ -229,7 +343,6 @@ def analyze_school():
     api_key = GEMINI_API_KEY or os.environ.get('GEMINI_API_KEY', '')
 
     if not api_key:
-        # Demo mode — generates a dynamic response based on real school data
         all_cat_scores = [calc_category_scores(sv.survey_id) for sv in surveys]
         first = all_cat_scores[0]
         last  = all_cat_scores[-1]
@@ -243,11 +356,9 @@ def analyze_school():
             f"ניתן לראות שיפור ב: {', '.join(improved)}." if improved
             else "לא נרשם שיפור משמעותי בין הסקר הראשון לאחרון."
         )
-        decline_text = (
-            f"ירידה קלה נרשמה ב: {', '.join(declined)}." if declined else ""
-        )
+        decline_text = f"ירידה קלה נרשמה ב: {', '.join(declined)}." if declined else ""
 
-        demo = f"""**ניתוח בית הספר "{school.school_name}"** *(מצב הדגמה — הוסף ANTHROPIC_API_KEY לניתוח אמיתי)*
+        demo = f"""**ניתוח בית הספר "{school.school_name}"**
 
 **1. מגמות לאורך הזמן** ({surveys[0].quarter} עד {surveys[-1].quarter})
 {trend_text} {decline_text}
@@ -279,6 +390,7 @@ def analyze_school():
 # ── מבט הנהלת רשת ──────────────────────────────────────────────────
 
 @app.route('/dashboard/network')
+@require_type('עובד מטה')
 def dashboard_network():
     school_ids = [r[0] for r in db.session.query(Survey.school_id).distinct().all()]
 
@@ -301,6 +413,5 @@ def dashboard_network():
 
 
 if __name__ == '__main__':
-    with app.app_context():
-        db.create_all()
-    app.run(debug=True, port=5000)
+    debug = os.environ.get('FLASK_DEBUG', 'false').lower() == 'true'
+    app.run(debug=debug, port=5000)

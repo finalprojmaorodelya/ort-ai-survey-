@@ -53,3 +53,15 @@ class SurveyAnswer(db.Model):
 
     def __repr__(self):
         return f'<SurveyAnswer survey={self.survey_id} q={self.question_id}>'
+
+
+class User(db.Model):
+    __tablename__ = 'users'
+
+    user_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    username = db.Column(db.String(100), nullable=False, unique=True)
+    user_type = db.Column(db.String(20), nullable=False)  # 'מנהל' or 'עובד מטה'
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+
+    def __repr__(self):
+        return f'<User {self.username} ({self.user_type})>'

@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ort-survey-app
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ort-survey-db
+          property: connectionString
+
+databases:
+  - name: ort-survey-db
+    plan: free

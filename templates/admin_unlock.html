@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}ניהול משתמשים - אימות{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-5">
+    <div class="card shadow border-warning">
+      <div class="card-header bg-warning text-dark text-center py-3">
+        <h4 class="mb-0">ניהול משתמשים</h4>
+        <small>אזור מנהל מערכת</small>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted text-center mb-4">
+          אזור זה מוגן בסיסמה.<br>
+          אנא הזן את סיסמת מנהל המערכת כדי להמשיך.
+        </p>
+        <form method="post" action="{{ url_for('admin_unlock') }}">
+          <div class="mb-4">
+            <label class="form-label fw-semibold">סיסמת מנהל</label>
+            <input type="password" name="password" class="form-control form-control-lg"
+                   placeholder="הזן סיסמה..." required autofocus>
+          </div>
+          <button type="submit" class="btn btn-warning btn-lg w-100 fw-bold text-dark">
+            כניסה לאזור הניהול
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}ניהול משתמשים{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="mb-0">ניהול משתמשים</h2>
+  <span class="badge bg-warning text-dark fs-6 px-3 py-2">מצב ניהול פעיל</span>
+</div>
+
+<div class="row">
+  <div class="col-md-4">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-primary text-white">
+        <strong>הוסף משתמש חדש</strong>
+      </div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('admin_add_user') }}">
+          <div class="mb-3">
+            <label class="form-label">שם משתמש</label>
+            <input type="text" name="username" class="form-control" placeholder="שם מלא..." required>
+          </div>
+          <div class="mb-4">
+            <label class="form-label">סוג משתמש</label>
+            <select name="user_type" class="form-select" required>
+              <option value="">-- בחר סוג --</option>
+              <option value="מנהל">מנהל ביס</option>
+              <option value="עובד מטה">עובד מטה</option>
+            </select>
+            <div class="form-text">
+              <strong>מנהל ביס</strong> — גישה לניהול סקרים ומבט בית ספר<br>
+              <strong>עובד מטה</strong> — גישה למבט בית ספר ומבט הנהלת רשת
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">הוסף משתמש</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="card shadow-sm">
+      <div class="card-header bg-light d-flex justify-content-between align-items-center">
+        <strong>משתמשים רשומים</strong>
+        <span class="badge bg-secondary">{{ users|length }} משתמשים</span>
+      </div>
+      {% if users %}
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead class="table-primary">
+            <tr>
+              <th>#</th>
+              <th>שם משתמש</th>
+              <th>סוג</th>
+              <th>תאריך הוספה</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for user in users %}
+            <tr>
+              <td class="text-muted">{{ user.user_id }}</td>
+              <td class="fw-semibold">{{ user.username }}</td>
+              <td>
+                {% if user.user_type == 'מנהל' %}
+                <span class="badge bg-primary">מנהל ביס</span>
+                {% else %}
+                <span class="badge bg-success">עובד מטה</span>
+                {% endif %}
+              </td>
+              <td>{{ user.created_at.strftime('%d/%m/%Y') }}</td>
+              <td>
+                <form method="post" action="{{ url_for('admin_delete_user', user_id=user.user_id) }}"
+                      onsubmit="return confirm('למחוק את המשתמש {{ user.username }}?')">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">מחק</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted py-5">
+        <h5>אין משתמשים עדיין</h5>
+        <p>הוסף משתמשים באמצעות הטופס.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
