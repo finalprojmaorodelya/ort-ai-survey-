@@ -1,10 +1,14 @@
 # דשבורד מוסמך AI – רשת אורט
 מגישים: אודליה מתתוב ומאור אהרון
 
-## הפעלה
+## גישה לאפליקציה בענן
+
+**כתובת ייצור:** https://ort-ai-survey.onrender.com
+
+## הפעלה מקומית
 
 ```bash
-pip install flask flask-sqlalchemy google-genai
+pip install -r requirements.txt
 python init_db.py
 python seed_data.py
 python app.py
@@ -21,10 +25,28 @@ python app.py
 
 ## ניתוח AI
 המערכת משתמשת ב-Gemini 2.5 Flash של Google.
-המפתח נמצא בקובץ `config.py` — ניתן להחליפו במפתח אחר מ-https://aistudio.google.com/apikey
+המפתח מוגדר כ-environment variable בשם `GEMINI_API_KEY` — ניתן לקבל מפתח מ-https://aistudio.google.com/apikey
 
 ## טכנולוגיות
 - Backend: Python + Flask
-- Database: SQLite + SQLAlchemy
+- Database: PostgreSQL (Neon) בענן / SQLite בסביבה מקומית
 - Frontend: HTML + Bootstrap 5 RTL + Chart.js
 - AI: Google Gemini 2.5 Flash
+- Hosting: Render.com
+
+## פריסה בענן
+האפליקציה פרוסה על Render.com עם מסד נתונים PostgreSQL של Neon.
+
+**משתני סביבה נדרשים:**
+- `DATABASE_URL` — כתובת חיבור ל-PostgreSQL
+- `GEMINI_API_KEY` — מפתח API של Google Gemini
+- `ADMIN_PASSWORD` — סיסמת ניהול משתמשים (ברירת מחדל: ort-admin-2025)
+- `SECRET_KEY` — מפתח הצפנת session (נוצר אוטומטית על ידי Render)
+
+**ניהול משתמשים:**
+כניסה לפאנל הניהול: `/admin/users` עם סיסמת ה-admin
+אין צורך בסיסמה להתחברות — כניסה לפי שם משתמש בלבד
+
+**אתחול אוטומטי:**
+בהפעלה ראשונה המערכת מאכלסת אוטומטית את בתי הספר (117) והשאלות (24).
+נתוני דמה (34 סקרים) נטענים בנפרד דרך `seed_data.py`.
