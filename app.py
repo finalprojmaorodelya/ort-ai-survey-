@@ -398,45 +398,19 @@ def analyze_school():
 3. להגדיר יעדים מדידים לרבעון הבא עם דגש על {weak[1]}."""
         return jsonify({'insights': demo})
 
-    try:
-        from google import genai
-        client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
-        return jsonify({'insights': response.text})
-    except Exception:
-        pass
-
-    all_cat_scores = [calc_category_scores(sv.survey_id) for sv in surveys]
-    first = all_cat_scores[0]
-    last  = all_cat_scores[-1]
-    improved = [c for c in CATEGORIES if last[c] > first[c]]
-    declined = [c for c in CATEGORIES if last[c] < first[c]]
-    strong   = sorted(last, key=lambda c: last[c], reverse=True)[:2]
-    weak     = sorted(last, key=lambda c: last[c])[:2]
-    trend_text = (
-        f"ניתן לראות שיפור ב: {', '.join(improved)}." if improved
-        else "לא נרשם שיפור משמעותי בין הסקר הראשון לאחרון."
-    )
-    decline_text = f"ירידה קלה נרשמה ב: {', '.join(declined)}." if declined else ""
-    fallback = f"""**ניתוח בית הספר "{school.school_name}"**
-
-**1. מגמות לאורך הזמן** ({surveys[0].quarter} עד {surveys[-1].quarter})
-{trend_text} {decline_text}
-הציון הכולל עבר מ-{round(sum(first.values())/len(CATEGORIES),1)} ל-{round(sum(last.values())/len(CATEGORIES),1)} מתוך 5.
-
-**2. נקודות חוזק**
-- {strong[0]}: ציון {last[strong[0]]}/5 — תחום מוביל בבית הספר.
-- {strong[1]}: ציון {last[strong[1]]}/5 — ביצועים טובים יחסית לרשת.
-
-**3. תחומים לשיפור**
-- {weak[0]}: ציון {last[weak[0]]}/5 — מצריך תשומת לב דחופה.
-- {weak[1]}: ציון {last[weak[1]]}/5 — פוטנציאל לשיפור משמעותי.
-
-**4. המלצות**
-1. להשקיע בתחום "{weak[0]}" — קיים פער ניכר מהממוצע הרשתי.
-2. לבנות על החוזקה ב"{strong[0]}" ולהפיץ את הניסיון לשאר הצוות.
-3. להגדיר יעדים מדידים לרבעון הבא עם דגש על {weak[1]}."""
-    return jsonify({'insights': fallback})
+    import time
+    from google import genai
+    client = genai.Client(api_key=api_key)
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+            return jsonify({'insights': response.text})
+        except Exception as e:
+            last_error = e
+            if attempt < 2:
+                time.sleep(3)
+    return jsonify({'error': f'שגיאה: {str(last_error)}'}), 500
 
 
 # ── מבט הנהלת רשת ──────────────────────────────────────────────────
