@@ -16,8 +16,28 @@ app.secret_key = os.environ.get('SECRET_KEY', 'ort-survey-secret-key-2025')
 
 db.init_app(app)
 
+def _seed_initial_data():
+    """Populate schools and questions on first run if the DB is empty."""
+    if School.query.count() > 0 and Question.query.count() > 0:
+        return
+    from init_db import SCHOOLS, QUESTIONS
+    if School.query.count() == 0:
+        seen_names = set()
+        for ort_symbol, school_name in SCHOOLS:
+            name_key = school_name.strip()
+            if name_key in seen_names:
+                continue
+            seen_names.add(name_key)
+            db.session.add(School(ort_symbol=ort_symbol, school_name=name_key))
+    if Question.query.count() == 0:
+        for text, category, qtype in QUESTIONS:
+            db.session.add(Question(question_text=text, category=category, question_type=qtype))
+    db.session.commit()
+
+
 with app.app_context():
     db.create_all()
+    _seed_initial_data()
 
 CATEGORIES = [
     'מדיניות ומינהל',
