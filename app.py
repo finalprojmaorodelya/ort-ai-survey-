@@ -398,13 +398,19 @@ def analyze_school():
 3. להגדיר יעדים מדידים לרבעון הבא עם דגש על {weak[1]}."""
         return jsonify({'insights': demo})
 
-    try:
-        from google import genai
-        client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
-        return jsonify({'insights': response.text})
-    except Exception as e:
-        return jsonify({'error': f'שגיאה: {str(e)}'}), 500
+    import time
+    from google import genai
+    client = genai.Client(api_key=api_key)
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+            return jsonify({'insights': response.text})
+        except Exception as e:
+            last_error = e
+            if attempt < 2:
+                time.sleep(3)
+    return jsonify({'error': f'שגיאה: {str(last_error)}'}), 500
 
 
 # ── מבט הנהלת רשת ──────────────────────────────────────────────────
